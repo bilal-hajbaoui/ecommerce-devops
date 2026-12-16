@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpass
+      MARIADB_DATABASE: ecommerce_db
+      MARIADB_USER: ecommerce
+      MARIADB_PASSWORD: ecommerce_pass
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - ecommerce_net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+
+  backend:
+    image: ecommerce-backend:latest
+    ports:
+      - "5001:5000"
+    environment:
+      DB_HOST: db
+      DB_USER: ecommerce
+      DB_PASSWORD: ecommerce_pass
+      DB_NAME: ecommerce_db
+      DB_PORT: 3306
+    networks:
+      - ecommerce_net
+    deploy:
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == manager
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+
+  frontend:
+    image: ecommerce-frontend:latest
+    ports:
+      - "8088:80"
+    networks:
+      - ecommerce_net
+    deploy:
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == manager
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+
+volumes:
+  db_data:
+
+networks:
+  ecommerce_net:
+    driver: overlay
