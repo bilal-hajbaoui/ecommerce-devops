@@ -1,10 +1,11 @@
 pipeline {
     agent any
     environment {
-        SONAR_HOST = 'http://192.168.86.133:9000'
         DOCKER_IMAGE_BACKEND = 'ecommerce-backend:latest'
         DOCKER_IMAGE_FRONTEND = 'ecommerce-frontend:latest'
         APP_DIR = '/home/bilal/ecommerce'
+        SONAR_HOST = 'http://192.168.86.133:9000'
+        SONAR_TOKEN = 'squ_3761284a58bae9fe5367844a3c2af39d71b36e07'
     }
     stages {
         stage('Checkout') {
@@ -21,9 +22,8 @@ pipeline {
         }
         stage('SonarQube Analysis') {
             steps {
-                withCredentials([string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')]) {
-                    sh 'docker run --rm -v ${APP_DIR}:/usr/src sonarsource/sonar-scanner-cli:latest -Dsonar.projectKey=ecommerce -Dsonar.sources=backend,frontend -Dsonar.host.url=${SONAR_HOST} -Dsonar.login=${SONAR_TOKEN}'
-                }
+                echo 'Analyse SonarQube...'
+                sh 'docker run --rm -v ${APP_DIR}:/usr/src sonarsource/sonar-scanner-cli:latest -Dsonar.projectKey=ecommerce -Dsonar.sources=backend,frontend -Dsonar.host.url=${SONAR_HOST} -Dsonar.login=${SONAR_TOKEN}'
             }
         }
         stage('Build Docker Images') {
@@ -42,7 +42,18 @@ pipeline {
         stage('Smoke Test') {
             steps {
                 echo 'Smoke Test...'
-                sh 'sleep 10 && curl -f http://192.168.86.133:8088/api/products || exit 1'
+                sh '''
+                    for i in $(seq 1 12); do
+                        if curl -sf http://192.168.86.133:8088/api/products > /dev/null; then
+                            echo "✅ Smoke test OK (attempt $i)"
+                            exit 0
+                        fi
+                        echo "⏳ Waiting for frontend... attempt $i/12"
+                        sleep 5
+                    done
+                    echo "❌ Smoke test failed after 60s"
+                    exit 1
+                '''
             }
         }
     }
