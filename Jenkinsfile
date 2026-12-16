@@ -16,27 +16,27 @@ pipeline {
         stage('Tests Backend') {
             steps {
                 echo 'Tests Backend...'
-                sh 'sudo docker run --rm -v ${APP_DIR}/backend:/app -w /app python:3.11-slim sh -c "pip install --no-cache-dir -r requirements.txt pytest && pytest || true"'
+                sh 'docker run --rm -v ${APP_DIR}/backend:/app -w /app python:3.11-slim sh -c "pip install --no-cache-dir -r requirements.txt pytest && pytest || true"'
             }
         }
         stage('SonarQube Analysis') {
             steps {
                 withCredentials([string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')]) {
-                    sh 'sudo docker run --rm -v ${APP_DIR}:/usr/src sonarsource/sonar-scanner-cli:latest -Dsonar.projectKey=ecommerce -Dsonar.sources=backend,frontend -Dsonar.host.url=${SONAR_HOST} -Dsonar.login=${SONAR_TOKEN}'
+                    sh 'docker run --rm -v ${APP_DIR}:/usr/src sonarsource/sonar-scanner-cli:latest -Dsonar.projectKey=ecommerce -Dsonar.sources=backend,frontend -Dsonar.host.url=${SONAR_HOST} -Dsonar.login=${SONAR_TOKEN}'
                 }
             }
         }
         stage('Build Docker Images') {
             steps {
                 echo 'Build Docker Images...'
-                sh 'sudo docker build -t ${DOCKER_IMAGE_BACKEND} ${APP_DIR}/backend'
-                sh 'sudo docker build -t ${DOCKER_IMAGE_FRONTEND} ${APP_DIR}/frontend'
+                sh 'docker build -t ${DOCKER_IMAGE_BACKEND} ${APP_DIR}/backend'
+                sh 'docker build -t ${DOCKER_IMAGE_FRONTEND} ${APP_DIR}/frontend'
             }
         }
         stage('Deploy to Swarm') {
             steps {
                 echo 'Deploiement sur Docker Swarm...'
-                sh 'cd ${APP_DIR} && sudo docker stack deploy -c docker-compose.yml ecommerce'
+                sh 'cd ${APP_DIR} && docker stack deploy -c docker-compose.yml ecommerce'
             }
         }
         stage('Smoke Test') {
